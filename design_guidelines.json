@@ -1,0 +1,131 @@
+{
+  "theme": "LIGHT",
+  "archetype": "Archetype 4 (Swiss & High-Contrast - Modern SaaS Variant)",
+  "design_philosophy": "A modern, professional startup-style dashboard that balances the structural clarity and authority of Deep Navy Blue with the energetic, tech-forward feel of Electric Purple. The design must feel like a premium career command center for ambitious students and early-career professionals.",
+  "colors": {
+    "background": {
+      "page": "#F8F9FA",
+      "card": "#FFFFFF",
+      "glass": "rgba(255, 255, 255, 0.7)"
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#475569",
+      "muted": "#94A3B8",
+      "inverse": "#FFFFFF"
+    },
+    "primary_brand": {
+      "main": "#0F172A",
+      "hover": "#1E293B",
+      "active": "#020617"
+    },
+    "accent": {
+      "main": "#6366F1",
+      "hover": "#4F46E5",
+      "light": "#EEF2FF"
+    },
+    "status": {
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "error": "#EF4444"
+    },
+    "border": "#E2E8F0"
+  },
+  "typography": {
+    "strategy": "The 'Startup Authority' variant: Bold, tightly tracked Sans for Headings (simulating Cabinet Grotesk) to provide startup personality, paired with a clean, readable Sans (Inter) for dashboard data.",
+    "scale": {
+      "h1": "text-4xl sm:text-5xl tracking-tight font-bold text-slate-900",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-semibold text-slate-900",
+      "h3": "text-xl font-medium text-slate-800",
+      "body": "text-base leading-relaxed text-slate-600",
+      "small": "text-sm text-slate-500",
+      "overline": "text-xs font-bold tracking-[0.2em] uppercase text-indigo-500"
+    }
+  },
+  "spacing_and_layout": {
+    "strategy": "MODE B: THE CONTROL ROOM GRID for dashboards. Dense, data-heavy, but clean due to generous internal padding in cards.",
+    "dashboard_grid": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "card_padding": "p-6",
+    "section_spacing": "py-12 md:py-20",
+    "container_max": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+  },
+  "components": {
+    "cards": {
+      "style": "bg-white border border-slate-200 rounded-xl shadow-sm",
+      "hover": "hover:-translate-y-1 hover:shadow-md hover:border-indigo-200 transition-all duration-200"
+    },
+    "buttons": {
+      "primary": "bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm font-medium px-6 py-2.5 rounded-lg",
+      "secondary": "bg-white text-slate-900 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors font-medium px-6 py-2.5 rounded-lg"
+    },
+    "header": {
+      "style": "backdrop-blur-xl bg-white/80 sticky top-0 z-50 border-b border-slate-200"
+    },
+    "inputs": {
+      "style": "bg-white border border-slate-200 text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg px-4 py-2"
+    },
+    "badges": {
+      "style": "bg-indigo-50 text-indigo-700 font-medium px-2.5 py-0.5 rounded-full text-xs border border-indigo-100"
+    },
+    "file_upload": {
+      "style": "border-2 border-dashed border-indigo-200 rounded-xl p-8 text-center hover:bg-indigo-50 transition-colors cursor-pointer"
+    }
+  },
+  "motion_and_interactions": {
+    "hover": "All interactive elements must have a hover state with transition-all duration-200 ease-in-out.",
+    "progress_bars": "Animate progress bars from 0 to target value on load."
+  },
+  "accessibility_and_testing": {
+    "contrast": "Ensure minimum 4.5:1 contrast for text. Primary navy and accent purple meet this against white.",
+    "testing_attributes": "All interactive and key informational elements MUST include a data-testid attribute (e.g., data-testid='upload-resume-button', data-testid='readiness-score-value')."
+  },
+  "iconography": {
+    "library": "lucide-react",
+    "style": "Clean, line-based, 2px stroke. Use indigo-600 or slate-900 for icons in feature cards to add visual interest."
+  },
+  "images": {
+    "hero_background": [
+      {
+        "url": "https://images.pexels.com/photos/6803529/pexels-photo-6803529.jpeg",
+        "description": "Business team in a modern office brainstorming ideas on a whiteboard",
+        "usage": "Hero section for landing page or profile creation background (use with white/glassmorphism overlay)"
+      }
+    ],
+    "users_students": [
+      {
+        "url": "https://images.unsplash.com/photo-1490135900376-2e86d918a23b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwyfHxjb2xsZWdlJTIwc3R1ZGVudCUyMGxhcHRvcCUyMG1vZGVybnxlbnwwfHx8fDE3ODI0ODY4MDF8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Student working on laptop",
+        "usage": "Feature block showing 'Personalized Roadmap' or default avatar"
+      },
+      {
+        "url": "https://images.pexels.com/photos/5553065/pexels-photo-5553065.jpeg",
+        "description": "Students studying together outdoors",
+        "usage": "Feature block showing 'Skill Gap Analysis'"
+      }
+    ],
+    "company_logos": [
+      {
+        "url": "https://images.pexels.com/photos/21898300/pexels-photo-21898300.jpeg",
+        "description": "Pexels logo",
+        "usage": "Partner/Hiring Company logo placeholder"
+      },
+      {
+        "url": "https://images.pexels.com/photos/26576975/pexels-photo-26576975.jpeg",
+        "description": "Favour Media logo",
+        "usage": "Partner/Hiring Company logo placeholder"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Use standard Tailwind CSS classes matching the configuration to deliver a modern SaaS feel.",
+    "Implement the 'Control Room' grid layout for the dashboard. Use white cards (bg-white) on an off-white background (bg-slate-50).",
+    "Avoid using purple/violet gradients on white background. Use solid Electric Purple (indigo-600) exclusively for primary call-to-actions, progress bars, and key data highlights.",
+    "Ensure all buttons, inputs, form submissions, and interactive widgets have `data-testid` attributes.",
+    "Use Shadcn UI for complex components (Progress, Dialogs for PDF upload, Select for Career Goal, Tabs for Dashboard views).",
+    "Integrate lucide-react icons for readiness score, roadmap steps, and missing skills. (e.g., target, trending-up, alert-circle).",
+    "When building the Readiness Score visualization, use a circular progress indicator or a prominent colored gauge using the accent purple (indigo-600).",
+    "Make the Roadmap a vertical timeline component with month-by-month steps.",
+    "For PDF resume upload, build a visually distinct drag-and-drop zone using a dashed border (border-indigo-200) and a light purple background on hover (hover:bg-indigo-50).",
+    "Profile creation form should feel like a guided, premium onboarding flow. Consider breaking it down logically or grouping sections cleanly."
+  ]
+}

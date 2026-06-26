@@ -1,88 +1,336 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import io
+import json
+import uuid
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
 from datetime import datetime, timezone
+from typing import List, Optional
 
+from pydantic import BaseModel, Field, ConfigDict
+from pypdf import PdfReader
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+from careers import CAREERS, list_careers, get_career
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
-# Create the main app without a prefix
-app = FastAPI()
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY")
+LLM_MODEL = "claude-sonnet-4-5-20250929"
+LLM_PROVIDER = "anthropic"
 
-# Create a router with the /api prefix
+app = FastAPI(title="Career Compass API")
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("career-compass")
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+
+# ----------------------- Models -----------------------
+class ProfileBase(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str
+    education_level: str
+    field_of_study: str
+    skills: List[str] = []
+    interests: List[str] = []
+    career_goal: Optional[str] = None
+
+
+class Profile(ProfileBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    resume: Optional[dict] = None
+    analysis: Optional[dict] = None
+    roadmap: Optional[dict] = None
+    progress: dict = Field(default_factory=dict)
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class ProfileCreate(ProfileBase):
+    pass
+
+
+class ProfileUpdate(BaseModel):
+    name: Optional[str] = None
+    education_level: Optional[str] = None
+    field_of_study: Optional[str] = None
+    skills: Optional[List[str]] = None
+    interests: Optional[List[str]] = None
+    career_goal: Optional[str] = None
+
+
+class AnalyzeRequest(BaseModel):
+    profile_id: str
+    career_id: str
+
+
+class ProgressUpdate(BaseModel):
+    step_id: str
+    completed: bool
+
+
+# ----------------------- LLM Helper -----------------------
+async def llm_json(system: str, user: str) -> dict:
+    """Call Claude and parse JSON response."""
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="EMERGENT_LLM_KEY missing")
+    chat = LlmChat(
+        api_key=EMERGENT_LLM_KEY,
+        session_id=f"cc-{uuid.uuid4()}",
+        system_message=system,
+    ).with_model(LLM_PROVIDER, LLM_MODEL)
+    resp = await chat.send_message(UserMessage(text=user))
+    text = resp if isinstance(resp, str) else str(resp)
+    # Try to extract JSON
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("```", 2)[1]
+        if text.startswith("json"):
+            text = text[4:]
+    text = text.strip().strip("`").strip()
+    # Find first { and last }
+    start = text.find("{")
+    end = text.rfind("}")
+    if start == -1 or end == -1:
+        raise HTTPException(status_code=500, detail=f"LLM did not return JSON: {text[:200]}")
+    try:
+        return json.loads(text[start : end + 1])
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}; text={text[:500]}")
+        raise HTTPException(status_code=500, detail="Failed to parse LLM response")
+
+
+# ----------------------- Routes -----------------------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"service": "Career Compass API", "status": "ok"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/careers")
+async def get_careers():
+    return list_careers()
 
-# Include the router in the main app
+
+@api_router.get("/careers/{career_id}")
+async def get_career_detail(career_id: str):
+    c = get_career(career_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Career not found")
+    return c
+
+
+@api_router.post("/profile", response_model=Profile)
+async def create_profile(payload: ProfileCreate):
+    profile = Profile(**payload.model_dump())
+    doc = profile.model_dump()
+    doc["_id"] = doc["id"]
+    await db.profiles.insert_one(doc)
+    return profile
+
+
+@api_router.get("/profile/{profile_id}", response_model=Profile)
+async def get_profile(profile_id: str):
+    doc = await db.profiles.find_one({"_id": profile_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    doc.pop("_id", None)
+    return Profile(**doc)
+
+
+@api_router.patch("/profile/{profile_id}", response_model=Profile)
+async def update_profile(profile_id: str, payload: ProfileUpdate):
+    update = {k: v for k, v in payload.model_dump().items() if v is not None}
+    update["updated_at"] = datetime.now(timezone.utc).isoformat()
+    res = await db.profiles.find_one_and_update(
+        {"_id": profile_id}, {"$set": update}, return_document=True
+    )
+    if not res:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    res.pop("_id", None)
+    return Profile(**res)
+
+
+@api_router.post("/profile/{profile_id}/resume")
+async def upload_resume(profile_id: str, file: UploadFile = File(...)):
+    """Upload PDF resume and extract structured info via LLM."""
+    profile_doc = await db.profiles.find_one({"_id": profile_id})
+    if not profile_doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    if not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported")
+
+    raw = await file.read()
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    except Exception as e:
+        logger.error(f"PDF parse error: {e}")
+        raise HTTPException(status_code=400, detail="Failed to read PDF")
+
+    if not text.strip():
+        raise HTTPException(status_code=400, detail="PDF contains no extractable text")
+
+    text = text[:12000]  # limit context
+
+    system = (
+        "You are a resume parser. Extract structured data from the resume text. "
+        "Return ONLY a JSON object with keys: skills (array of strings), "
+        "experience (array of {title, company, duration, summary}), "
+        "certifications (array of strings), "
+        "projects (array of {name, description, technologies}). "
+        "Do not include any prose, only valid JSON."
+    )
+    user = f"Resume text:\n\n{text}\n\nExtract the structured data as JSON."
+    parsed = await llm_json(system, user)
+
+    # Merge resume skills into profile skills (dedup, case-insensitive)
+    existing_skills = profile_doc.get("skills", [])
+    new_skills = parsed.get("skills", [])
+    merged_lower = {s.lower(): s for s in existing_skills}
+    for s in new_skills:
+        if s.lower() not in merged_lower:
+            merged_lower[s.lower()] = s
+    merged = list(merged_lower.values())
+
+    await db.profiles.update_one(
+        {"_id": profile_id},
+        {
+            "$set": {
+                "resume": parsed,
+                "skills": merged,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+    )
+    return {"resume": parsed, "skills": merged}
+
+
+@api_router.post("/analyze")
+async def analyze(payload: AnalyzeRequest):
+    """Compare profile skills with career requirements; produce gap analysis + roadmap."""
+    profile_doc = await db.profiles.find_one({"_id": payload.profile_id})
+    if not profile_doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    career = get_career(payload.career_id)
+    if not career:
+        raise HTTPException(status_code=404, detail="Career not found")
+
+    user_skills = profile_doc.get("skills", [])
+    interests = profile_doc.get("interests", [])
+    education = profile_doc.get("education_level", "")
+    field = profile_doc.get("field_of_study", "")
+    resume = profile_doc.get("resume") or {}
+
+    system = (
+        "You are an expert career coach. Compare a candidate against industry expectations "
+        "for a target career and produce a structured gap analysis and a 4-6 month roadmap. "
+        "Return ONLY valid JSON, no markdown, no prose. Schema: "
+        '{ "readiness_score": <int 0-100>, '
+        '"strengths": [<string>], '
+        '"current_skills": [<string>], '
+        '"missing_skills": [<string>], '
+        '"strength_areas": [<string>], '
+        '"improvement_areas": [<string>], '
+        '"summary": <string, 2-3 sentences>, '
+        '"roadmap": { "duration_months": <int>, "steps": [ '
+        '  { "id": <string>, "month": <int>, "title": <string>, '
+        '    "skills": [<string>], "projects": [<string>], '
+        '    "portfolio": [<string>], "resources": [<string>] } ] } }'
+    )
+    user = json.dumps(
+        {
+            "career": {
+                "title": career["title"],
+                "core_skills": career["core_skills"],
+                "soft_skills": career["soft_skills"],
+                "tools": career["tools"],
+                "description": career["description"],
+            },
+            "candidate": {
+                "education_level": education,
+                "field_of_study": field,
+                "skills": user_skills,
+                "interests": interests,
+                "experience": resume.get("experience", []),
+                "certifications": resume.get("certifications", []),
+                "projects": resume.get("projects", []),
+            },
+        },
+        indent=2,
+    )
+
+    result = await llm_json(system, user)
+
+    # Ensure roadmap step ids are present
+    roadmap = result.get("roadmap", {})
+    for i, step in enumerate(roadmap.get("steps", [])):
+        if not step.get("id"):
+            step["id"] = f"step-{i+1}"
+
+    analysis = {
+        "career_id": payload.career_id,
+        "career_title": career["title"],
+        "readiness_score": result.get("readiness_score", 0),
+        "strengths": result.get("strengths", []),
+        "current_skills": result.get("current_skills", user_skills),
+        "missing_skills": result.get("missing_skills", []),
+        "strength_areas": result.get("strength_areas", []),
+        "improvement_areas": result.get("improvement_areas", []),
+        "summary": result.get("summary", ""),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    await db.profiles.update_one(
+        {"_id": payload.profile_id},
+        {
+            "$set": {
+                "career_goal": payload.career_id,
+                "analysis": analysis,
+                "roadmap": roadmap,
+                "progress": {},
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+    )
+
+    return {"analysis": analysis, "roadmap": roadmap}
+
+
+@api_router.post("/profile/{profile_id}/progress")
+async def update_progress(profile_id: str, payload: ProgressUpdate):
+    profile_doc = await db.profiles.find_one({"_id": profile_id})
+    if not profile_doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    progress = profile_doc.get("progress") or {}
+    progress[payload.step_id] = payload.completed
+    await db.profiles.update_one(
+        {"_id": profile_id},
+        {"$set": {"progress": progress, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"progress": progress}
+
+
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

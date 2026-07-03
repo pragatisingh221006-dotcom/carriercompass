@@ -27,3 +27,4 @@ export const analyze = (profile_id, career_id) =>
   api.post("/analyze", { profile_id, career_id }).then((r) => r.data);
 export const updateProgress = (id, step_id, completed) =>
   api.post(`/profile/${id}/progress`, { step_id, completed }).then((r) => r.data);
+export const fetchEvents = (id) => api.get(`/profile/${id}/events`).then((r) => r.data);

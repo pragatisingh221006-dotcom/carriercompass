@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, BookOpen, Briefcase, Folder, ExternalLink, Compass } from "lucide-react";
+import { CheckCircle2, Circle, BookOpen, Briefcase, Folder, ExternalLink, Compass, Award } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
@@ -54,28 +54,19 @@ export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
               )}
 
               {step.skills?.length > 0 && (
-                <ChipSection
-                  icon={<BookOpen className="w-4 h-4 text-indigo-600" />}
-                  label="Skills to learn"
-                  items={step.skills}
-                />
+                <ChipSection icon={<BookOpen className="w-4 h-4 text-indigo-600" />} label="Skills to learn" items={step.skills} />
               )}
               {step.projects?.length > 0 && (
-                <ChipSection
-                  icon={<Folder className="w-4 h-4 text-indigo-600" />}
-                  label="Projects"
-                  items={step.projects}
-                />
+                <ChipSection icon={<Folder className="w-4 h-4 text-indigo-600" />} label="Projects" items={step.projects} />
               )}
               {step.portfolio?.length > 0 && (
-                <ChipSection
-                  icon={<Briefcase className="w-4 h-4 text-indigo-600" />}
-                  label="Portfolio"
-                  items={step.portfolio}
-                />
+                <ChipSection icon={<Briefcase className="w-4 h-4 text-indigo-600" />} label="Portfolio" items={step.portfolio} />
               )}
               {step.resources?.length > 0 && (
                 <ResourceSection items={step.resources} stepId={step.id || idx} />
+              )}
+              {step.free_certificates?.length > 0 && (
+                <CertificateSection items={step.free_certificates} stepId={step.id || idx} />
               )}
             </div>
           </li>
@@ -88,15 +79,11 @@ export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
 const ChipSection = ({ icon, label, items }) => (
   <div className="mt-4">
     <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-slate-600">
-      {icon}
-      {label}
+      {icon}{label}
     </div>
     <ul className="mt-2 flex flex-wrap gap-2">
       {items.map((it, i) => (
-        <li
-          key={i}
-          className="text-xs px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100"
-        >
+        <li key={i} className="text-xs px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
           {it}
         </li>
       ))}
@@ -112,11 +99,8 @@ const ResourceSection = ({ items, stepId }) => (
     </div>
     <ul className="mt-2 grid sm:grid-cols-2 gap-2" data-testid={`resources-${stepId}`}>
       {items.map((it, i) => {
-        // Support both string and {title, url} shapes
         const title = typeof it === "string" ? it : it.title || it.url || "Resource";
-        const url = typeof it === "string"
-          ? (it.startsWith("http") ? it : null)
-          : it.url;
+        const url = typeof it === "string" ? (it.startsWith("http") ? it : null) : it.url;
         if (url) {
           return (
             <li key={i}>
@@ -136,6 +120,51 @@ const ResourceSection = ({ items, stepId }) => (
         return (
           <li key={i} className="text-sm px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
             {title}
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+);
+
+const CertificateSection = ({ items, stepId }) => (
+  <div className="mt-4">
+    <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-slate-600">
+      <Award className="w-4 h-4 text-amber-600" />
+      Free certifications
+    </div>
+    <ul className="mt-2 grid sm:grid-cols-2 gap-2" data-testid={`certs-${stepId}`}>
+      {items.map((it, i) => {
+        const title = it.title || it.name || "Certification";
+        const provider = it.provider || "";
+        const url = it.url;
+        const inner = (
+          <>
+            <div className="flex items-center gap-2 min-w-0">
+              <Award className="w-4 h-4 text-amber-600 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-900 truncate">{title}</p>
+                {provider && <p className="text-xs text-slate-500 truncate">{provider} · Free</p>}
+              </div>
+            </div>
+            {url && <ExternalLink className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+          </>
+        );
+        return url ? (
+          <li key={i}>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid={`cert-link-${stepId}-${i}`}
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50/60 border border-amber-100 hover:bg-amber-50 hover:border-amber-200 transition-colors group"
+            >
+              {inner}
+            </a>
+          </li>
+        ) : (
+          <li key={i} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50/60 border border-amber-100">
+            {inner}
           </li>
         );
       })}

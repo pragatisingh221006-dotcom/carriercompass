@@ -44,6 +44,8 @@ class ProfileBase(BaseModel):
     skills: List[str] = []
     interests: List[str] = []
     career_goal: Optional[str] = None
+    location: Optional[str] = None
+    country: Optional[str] = None
 
 
 class Profile(ProfileBase):
@@ -67,6 +69,8 @@ class ProfileUpdate(BaseModel):
     skills: Optional[List[str]] = None
     interests: Optional[List[str]] = None
     career_goal: Optional[str] = None
+    location: Optional[str] = None
+    country: Optional[str] = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -240,6 +244,11 @@ async def analyze(payload: AnalyzeRequest):
         "high-quality learning links (Coursera, Google Skillshop, HubSpot Academy, freeCodeCamp, "
         "Khan Academy, LinkedIn Learning, official docs, YouTube channels like CS50/Krish Naik/"
         "Ahrefs/Neil Patel, etc.). Each resource MUST be an object with title and a real https URL. "
+        "For 'free_certificates', list 1-3 FREE, real certifications the learner can earn that month "
+        "(Google Digital Garage, Google Analytics Certification, HubSpot, Meta Blueprint, freeCodeCamp, "
+        "Microsoft Learn, IBM SkillsBuild, Cisco NetAcad, Great Learning Academy, Simplilearn Free "
+        "SkillUp, LinkedIn Learning free trials). Each must be an object with title, provider, and "
+        "a real https URL. "
         "Return ONLY valid JSON, no markdown, no prose. Schema: "
         '{ "readiness_score": <int 0-100>, '
         '"strengths": [<string>], '
@@ -253,7 +262,8 @@ async def analyze(payload: AnalyzeRequest):
         '    "direction": <string, 1-2 sentences>, '
         '    "skills": [<string>], "projects": [<string>], '
         '    "portfolio": [<string>], '
-        '    "resources": [ { "title": <string>, "url": <string, https URL> } ] '
+        '    "resources": [ { "title": <string>, "url": <string, https URL> } ], '
+        '    "free_certificates": [ { "title": <string>, "provider": <string>, "url": <string, https URL> } ] '
         '  } ] } }'
     )
     user = json.dumps(
@@ -327,6 +337,61 @@ async def update_progress(profile_id: str, payload: ProgressUpdate):
         {"$set": {"progress": progress, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return {"progress": progress}
+
+
+@api_router.get("/profile/{profile_id}/events")
+async def get_events(profile_id: str):
+    """Return upcoming webinars / programs / meetups relevant to the user's career + location."""
+    profile_doc = await db.profiles.find_one({"_id": profile_id})
+    if not profile_doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    career_id = profile_doc.get("career_goal")
+    if not career_id:
+        return {"events": []}
+    career = get_career(career_id)
+    location = profile_doc.get("location") or "Online"
+    country = profile_doc.get("country") or ""
+
+    system = (
+        "You recommend upcoming webinars, workshops, bootcamps and meetups for a learner. "
+        "Return 5-7 realistic upcoming events for the given career and location. Mix online "
+        "and in-person (or hybrid) events. Each event's register_url MUST be a real, useful "
+        "search or listing URL on platforms like Meetup, Eventbrite, LinkedIn Events, "
+        "Google Developer Groups, Coursera Live, HubSpot Academy Live, Udemy Free Live, "
+        "Microsoft Reactor, Great Learning Academy, or the official platform's search page "
+        "with pre-filled keywords + location. Do not fabricate specific event IDs; prefer "
+        "search URLs (e.g. https://www.meetup.com/find/?keywords=digital+marketing&location=Bangalore). "
+        "Return ONLY valid JSON: "
+        '{ "events": [ '
+        '  { "title": <string>, "date_hint": <string like "This Saturday", "Next week", "In 2 weeks">, '
+        '    "mode": <"online"|"in-person"|"hybrid">, "location": <string>, '
+        '    "description": <string, 1-2 sentences>, '
+        '    "register_url": <string, https URL>, "cost": <"free"|"paid"> } ] }'
+    )
+    user = json.dumps(
+        {
+            "career": career["title"] if career else career_id,
+            "user_location": location,
+            "user_country": country,
+        }
+    )
+    try:
+        result = await llm_json(system, user)
+    except HTTPException:
+        return {"events": []}
+
+    events = result.get("events", [])
+    # cache on profile
+    await db.profiles.update_one(
+        {"_id": profile_id},
+        {
+            "$set": {
+                "events": events,
+                "events_generated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+    )
+    return {"events": events, "location": location}
 
 
 app.include_router(api_router)

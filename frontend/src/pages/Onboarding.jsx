@@ -28,6 +28,7 @@ export default function Onboarding() {
   const [profile, setProfile] = useState({
     name: "", education_level: "", field_of_study: "",
     skills: [], interests: [], career_goal: "",
+    location: "", country: "",
   });
   const [skillInput, setSkillInput] = useState("");
   const [interestInput, setInterestInput] = useState("");
@@ -48,6 +49,7 @@ export default function Onboarding() {
         setProfile({
           name: p.name, education_level: p.education_level, field_of_study: p.field_of_study,
           skills: p.skills || [], interests: p.interests || [], career_goal: p.career_goal || "",
+          location: p.location || "", country: p.country || "",
         });
         setLocalProfileId(p.id);
         if (p.resume) setResumeData(p.resume);
@@ -55,7 +57,7 @@ export default function Onboarding() {
     }
   }, []);
 
-  const canProceedStep0 = profile.name && profile.education_level && profile.field_of_study;
+  const canProceedStep0 = profile.name && profile.education_level && profile.field_of_study && profile.location;
 
   const addChip = (key, value, setter) => {
     const v = value.trim();
@@ -172,6 +174,16 @@ export default function Onboarding() {
                   <Input data-testid="profile-field" value={profile.field_of_study}
                     onChange={(e) => setProfile({ ...profile, field_of_study: e.target.value })}
                     placeholder="B.Tech Computer Science" />
+                </Field>
+                <Field label="City" required>
+                  <Input data-testid="profile-location" value={profile.location}
+                    onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                    placeholder="Bangalore" />
+                </Field>
+                <Field label="Country">
+                  <Input data-testid="profile-country" value={profile.country}
+                    onChange={(e) => setProfile({ ...profile, country: e.target.value })}
+                    placeholder="India" />
                 </Field>
                 <Field label="Current skills" className="sm:col-span-2">
                   <div className="flex gap-2">

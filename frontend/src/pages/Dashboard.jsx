@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import Header from "@/components/Header";
 import ReadinessGauge from "@/components/ReadinessGauge";
 import Roadmap from "@/components/Roadmap";
+import EventsPanel from "@/components/EventsPanel";
 import { getProfileId, getProfile, updateProgress, analyze } from "@/lib/api";
 
 export default function Dashboard() {
@@ -223,6 +224,12 @@ export default function Dashboard() {
             </div>
           </TabsContent>
         </Tabs>
+
+        <EventsPanel
+          profileId={profile.id}
+          career={a.career_title}
+          location={profile.location}
+        />
       </div>
     </div>
   );

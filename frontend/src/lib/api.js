@@ -23,8 +23,8 @@ export const uploadResume = (id, file) => {
     .post(`/profile/${id}/resume`, form, { headers: { "Content-Type": "multipart/form-data" } })
     .then((r) => r.data);
 };
-export const analyze = (profile_id, career_id) =>
-  api.post("/analyze", { profile_id, career_id }).then((r) => r.data);
+export const analyze = (profile_id, career_id, custom_career_title = "") =>
+  api.post("/analyze", { profile_id, career_id, custom_career_title }).then((r) => r.data);
 export const updateProgress = (id, step_id, completed) =>
   api.post(`/profile/${id}/progress`, { step_id, completed }).then((r) => r.data);
 export const fetchEvents = (id) => api.get(`/profile/${id}/events`).then((r) => r.data);

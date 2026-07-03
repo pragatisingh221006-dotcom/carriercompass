@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   ArrowRight, ArrowLeft, Upload, FileText, X, Loader2, Sparkles,
   Megaphone, BarChart3, Briefcase, GraduationCap, Users, Compass, Code2, Check,
+  Sigma, Cpu, Palette, Brush, ShieldCheck, Cloud, Smartphone, LineChart, Calculator,
+  Video, Landmark, Rocket, Handshake, HeartPulse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,11 @@ const STEPS = ["Profile", "Resume", "Career", "Analyze"];
 const ICONS = {
   digital_marketing: Megaphone, data_analyst: BarChart3, business_analyst: Briefcase,
   teacher: GraduationCap, hr_executive: Users, product_manager: Compass, software_developer: Code2,
+  data_scientist: Sigma, ai_ml_engineer: Cpu, ux_designer: Palette, graphic_designer: Brush,
+  cybersecurity_analyst: ShieldCheck, cloud_devops_engineer: Cloud, mobile_developer: Smartphone,
+  financial_analyst: LineChart, chartered_accountant: Calculator, content_creator: Video,
+  civil_services: Landmark, entrepreneur: Rocket, sales_executive: Handshake, nurse: HeartPulse,
+  other: Sparkles,
 };
 
 export default function Onboarding() {
@@ -38,6 +45,7 @@ export default function Onboarding() {
   const [uploading, setUploading] = useState(false);
   const [careers, setCareers] = useState([]);
   const [selectedCareer, setSelectedCareer] = useState("");
+  const [customCareer, setCustomCareer] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const fileRef = useRef();
 
@@ -105,9 +113,13 @@ export default function Onboarding() {
 
   const handleAnalyze = async () => {
     if (!selectedCareer || !profileId) return;
+    if (selectedCareer === "other" && !customCareer.trim()) {
+      toast.error("Please type your desired career");
+      return;
+    }
     setAnalyzing(true);
     try {
-      await analyze(profileId, selectedCareer);
+      await analyze(profileId, selectedCareer, customCareer.trim());
       toast.success("Analysis complete");
       navigate("/dashboard");
     } catch (e) {
@@ -275,7 +287,9 @@ export default function Onboarding() {
           {step === 2 && (
             <div data-testid="step-career">
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">Pick your dream career</h2>
-              <p className="text-slate-600 mt-2">We'll benchmark you against industry expectations.</p>
+              <p className="text-slate-600 mt-2">
+                Choose from our library — or pick <span className="font-medium text-slate-900">Other</span> and type your own.
+              </p>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
                 {careers.map((c) => {
                   const Icon = ICONS[c.id] || Compass;
@@ -301,11 +315,31 @@ export default function Onboarding() {
                   );
                 })}
               </div>
+
+              {selectedCareer === "other" && (
+                <div className="mt-6 p-5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40" data-testid="custom-career-panel">
+                  <Label className="text-sm font-medium text-slate-800">
+                    What career are you aiming for? <span className="text-indigo-600">*</span>
+                  </Label>
+                  <Input
+                    data-testid="custom-career-input"
+                    value={customCareer}
+                    onChange={(e) => setCustomCareer(e.target.value)}
+                    placeholder="e.g. Investment Banker, Game Developer, Wildlife Biologist…"
+                    className="mt-2 bg-white"
+                  />
+                  <p className="text-xs text-slate-500 mt-2">
+                    We'll infer the industry expectations and build a custom roadmap.
+                  </p>
+                </div>
+              )}
+
               <div className="flex justify-between mt-10">
                 <Button data-testid="career-back-btn" variant="ghost" onClick={() => setStep(1)}>
                   <ArrowLeft className="w-4 h-4 mr-2" /> Back
                 </Button>
-                <Button data-testid="career-next-btn" onClick={() => setStep(3)} disabled={!selectedCareer}
+                <Button data-testid="career-next-btn" onClick={() => setStep(3)}
+                  disabled={!selectedCareer || (selectedCareer === "other" && !customCareer.trim())}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white">
                   Continue <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
@@ -322,7 +356,9 @@ export default function Onboarding() {
               <p className="text-slate-600 mt-2 max-w-md mx-auto">
                 We'll compare your profile against industry expectations for{" "}
                 <span className="font-semibold text-slate-900">
-                  {careers.find((c) => c.id === selectedCareer)?.title}
+                  {selectedCareer === "other"
+                    ? customCareer || "your custom career"
+                    : careers.find((c) => c.id === selectedCareer)?.title}
                 </span>{" "}
                 and build your personalised roadmap.
               </p>

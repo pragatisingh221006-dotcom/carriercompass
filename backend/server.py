@@ -76,6 +76,7 @@ class ProfileUpdate(BaseModel):
 class AnalyzeRequest(BaseModel):
     profile_id: str
     career_id: str
+    custom_career_title: Optional[str] = None
 
 
 class ProgressUpdate(BaseModel):
@@ -226,9 +227,31 @@ async def analyze(payload: AnalyzeRequest):
     profile_doc = await db.profiles.find_one({"_id": payload.profile_id})
     if not profile_doc:
         raise HTTPException(status_code=404, detail="Profile not found")
-    career = get_career(payload.career_id)
-    if not career:
-        raise HTTPException(status_code=404, detail="Career not found")
+
+    is_custom = payload.career_id == "other" or payload.career_id not in CAREERS
+    career = get_career(payload.career_id) if not is_custom else None
+
+    if is_custom:
+        custom_title = (payload.custom_career_title or "").strip()
+        if not custom_title:
+            raise HTTPException(status_code=400, detail="custom_career_title is required for 'other'")
+        career_payload = {
+            "title": custom_title,
+            "core_skills": [],
+            "soft_skills": [],
+            "tools": [],
+            "description": f"User-defined career: {custom_title}. Infer industry-standard core skills, soft skills and tools yourself.",
+        }
+        career_title = custom_title
+    else:
+        career_payload = {
+            "title": career["title"],
+            "core_skills": career["core_skills"],
+            "soft_skills": career["soft_skills"],
+            "tools": career["tools"],
+            "description": career["description"],
+        }
+        career_title = career["title"]
 
     user_skills = profile_doc.get("skills", [])
     interests = profile_doc.get("interests", [])
@@ -268,13 +291,7 @@ async def analyze(payload: AnalyzeRequest):
     )
     user = json.dumps(
         {
-            "career": {
-                "title": career["title"],
-                "core_skills": career["core_skills"],
-                "soft_skills": career["soft_skills"],
-                "tools": career["tools"],
-                "description": career["description"],
-            },
+            "career": career_payload,
             "candidate": {
                 "education_level": education,
                 "field_of_study": field,
@@ -298,7 +315,7 @@ async def analyze(payload: AnalyzeRequest):
 
     analysis = {
         "career_id": payload.career_id,
-        "career_title": career["title"],
+        "career_title": career_title,
         "readiness_score": result.get("readiness_score", 0),
         "strengths": result.get("strengths", []),
         "current_skills": result.get("current_skills", user_skills),
@@ -349,6 +366,9 @@ async def get_events(profile_id: str):
     if not career_id:
         return {"events": []}
     career = get_career(career_id)
+    career_title = career["title"] if career else (
+        (profile_doc.get("analysis") or {}).get("career_title") or career_id
+    )
     location = profile_doc.get("location") or "Online"
     country = profile_doc.get("country") or ""
 
@@ -370,7 +390,7 @@ async def get_events(profile_id: str):
     )
     user = json.dumps(
         {
-            "career": career["title"] if career else career_id,
+            "career": career_title,
             "user_location": location,
             "user_country": country,
         }

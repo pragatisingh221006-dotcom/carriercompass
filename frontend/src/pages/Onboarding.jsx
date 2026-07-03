@@ -19,6 +19,25 @@ import {
 } from "@/lib/api";
 
 const STEPS = ["Profile", "Resume", "Career", "Analyze"];
+
+const SKILL_PRESETS = [
+  "Python", "JavaScript", "SQL", "Excel", "MS Office", "Communication",
+  "Leadership", "Public Speaking", "Content Writing", "Copywriting",
+  "Canva", "Photoshop", "Figma", "Data Analysis", "Project Management",
+  "Teamwork", "Problem Solving", "Marketing", "Sales", "Customer Service",
+  "Time Management", "Critical Thinking", "Research", "Presentation",
+  "HTML/CSS", "React", "Node.js", "Java", "Social Media", "SEO",
+  "Google Analytics", "PowerPoint", "Public Relations", "Photography",
+  "Video Editing", "Machine Learning",
+];
+
+const INTEREST_PRESETS = [
+  "Technology", "Marketing", "Finance", "Design", "Data", "AI / ML",
+  "Product", "Startups", "Content Creation", "Photography", "Writing",
+  "Reading", "Sports", "Music", "Travel", "Cooking", "Gaming", "Fitness",
+  "Volunteering", "Teaching", "Healthcare", "Sustainability", "Fashion",
+  "Entrepreneurship", "Politics", "Science", "Movies", "Art",
+];
 const ICONS = {
   digital_marketing: Megaphone, data_analyst: BarChart3, business_analyst: Briefcase,
   teacher: GraduationCap, hr_executive: Users, product_manager: Compass, software_developer: Code2,
@@ -93,7 +112,9 @@ export default function Onboarding() {
 
   const handleFile = (f) => {
     if (!f) return;
-    if (!f.name.toLowerCase().endsWith(".pdf")) { toast.error("Please upload a PDF file"); return; }
+    const name = f.name.toLowerCase();
+    const ok = [".pdf", ".docx", ".txt", ".md"].some((ext) => name.endsWith(ext));
+    if (!ok) { toast.error("Upload a PDF, DOCX, TXT or MD file"); return; }
     setResumeFile(f);
   };
   const handleUpload = async () => {
@@ -202,10 +223,20 @@ export default function Onboarding() {
                     <Input data-testid="profile-skill-input" value={skillInput}
                       onChange={(e) => setSkillInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addChip("skills", skillInput, setSkillInput))}
-                      placeholder="e.g. Python (press Enter)" />
+                      placeholder="Type your own (press Enter)" />
                     <Button type="button" variant="outline" data-testid="profile-skill-add"
                       onClick={() => addChip("skills", skillInput, setSkillInput)}>Add</Button>
                   </div>
+                  <PresetChips
+                    presets={SKILL_PRESETS}
+                    selected={profile.skills}
+                    onToggle={(v) => {
+                      const has = profile.skills.some((s) => s.toLowerCase() === v.toLowerCase());
+                      if (has) setProfile({ ...profile, skills: profile.skills.filter((s) => s.toLowerCase() !== v.toLowerCase()) });
+                      else setProfile({ ...profile, skills: [...profile.skills, v] });
+                    }}
+                    testid="skills-presets"
+                  />
                   <ChipList items={profile.skills} onRemove={(i) => removeChip("skills", i)} testid="skills-chips" />
                 </Field>
                 <Field label="Interests" className="sm:col-span-2">
@@ -213,10 +244,20 @@ export default function Onboarding() {
                     <Input data-testid="profile-interest-input" value={interestInput}
                       onChange={(e) => setInterestInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addChip("interests", interestInput, setInterestInput))}
-                      placeholder="e.g. Marketing, Design" />
+                      placeholder="Type your own (press Enter)" />
                     <Button type="button" variant="outline" data-testid="profile-interest-add"
                       onClick={() => addChip("interests", interestInput, setInterestInput)}>Add</Button>
                   </div>
+                  <PresetChips
+                    presets={INTEREST_PRESETS}
+                    selected={profile.interests}
+                    onToggle={(v) => {
+                      const has = profile.interests.some((s) => s.toLowerCase() === v.toLowerCase());
+                      if (has) setProfile({ ...profile, interests: profile.interests.filter((s) => s.toLowerCase() !== v.toLowerCase()) });
+                      else setProfile({ ...profile, interests: [...profile.interests, v] });
+                    }}
+                    testid="interests-presets"
+                  />
                   <ChipList items={profile.interests} onRemove={(i) => removeChip("interests", i)} testid="interests-chips" />
                 </Field>
               </div>
@@ -232,9 +273,9 @@ export default function Onboarding() {
           {step === 1 && (
             <div data-testid="step-resume">
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">Upload your resume</h2>
-              <p className="text-slate-600 mt-2">Optional, but it sharpens your analysis. PDF only.</p>
+              <p className="text-slate-600 mt-2">Optional, but it sharpens your analysis. PDF, DOCX or TXT.</p>
 
-              <input ref={fileRef} type="file" accept=".pdf" className="hidden"
+              <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md" className="hidden"
                 data-testid="resume-file-input"
                 onChange={(e) => handleFile(e.target.files?.[0])} />
 
@@ -248,9 +289,9 @@ export default function Onboarding() {
                 >
                   <Upload className="w-10 h-10 mx-auto text-indigo-600" />
                   <p className="font-display font-semibold text-slate-900 mt-4">
-                    {resumeFile ? resumeFile.name : "Drop your PDF here or click to browse"}
+                    {resumeFile ? resumeFile.name : "Drop your CV here or click to browse"}
                   </p>
-                  <p className="text-sm text-slate-500 mt-1">Max ~10 pages works best</p>
+                  <p className="text-sm text-slate-500 mt-1">PDF · DOCX · TXT — up to ~10 pages works best</p>
                 </div>
               )}
 
@@ -402,6 +443,36 @@ const ChipList = ({ items, onRemove, testid }) => (
     {items.length === 0 && <span className="text-xs text-slate-400">None yet</span>}
   </div>
 );
+
+const PresetChips = ({ presets, selected, onToggle, testid }) => {
+  const isSelected = (v) => selected.some((s) => s.toLowerCase() === v.toLowerCase());
+  return (
+    <div className="mt-3" data-testid={testid}>
+      <p className="text-xs text-slate-500 mb-2">Popular picks — click to add</p>
+      <div className="flex flex-wrap gap-2">
+        {presets.map((p) => {
+          const active = isSelected(p);
+          return (
+            <button
+              key={p}
+              type="button"
+              data-testid={`${testid}-${p.replace(/\s+/g, "-").toLowerCase()}`}
+              onClick={() => onToggle(p)}
+              className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                active
+                  ? "bg-indigo-600 text-white border-indigo-600"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50"
+              }`}
+            >
+              {active ? "\u2713 " : "+ "}
+              {p}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 const ExtractBlock = ({ title, items }) => (
   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">

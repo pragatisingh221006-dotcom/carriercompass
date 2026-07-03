@@ -13,6 +13,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 from pypdf import PdfReader
+from docx import Document as DocxDocument
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from careers import CAREERS, list_careers, get_career
@@ -167,24 +168,50 @@ async def update_profile(profile_id: str, payload: ProfileUpdate):
 
 @api_router.post("/profile/{profile_id}/resume")
 async def upload_resume(profile_id: str, file: UploadFile = File(...)):
-    """Upload PDF resume and extract structured info via LLM."""
+    """Upload resume (PDF / DOCX / TXT) and extract structured info via LLM."""
     profile_doc = await db.profiles.find_one({"_id": profile_id})
     if not profile_doc:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    if not (file.filename or "").lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported")
-
+    filename = (file.filename or "").lower()
     raw = await file.read()
+
+    text = ""
     try:
-        reader = PdfReader(io.BytesIO(raw))
-        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        if filename.endswith(".pdf"):
+            reader = PdfReader(io.BytesIO(raw))
+            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        elif filename.endswith(".docx"):
+            doc = DocxDocument(io.BytesIO(raw))
+            text = "\n".join(p.text for p in doc.paragraphs if p.text)
+            # include tables too
+            for tbl in doc.tables:
+                for row in tbl.rows:
+                    text += "\n" + " | ".join(cell.text for cell in row.cells)
+        elif filename.endswith(".txt") or filename.endswith(".md"):
+            text = raw.decode("utf-8", errors="ignore")
+        elif filename.endswith(".doc"):
+            raise HTTPException(
+                status_code=400,
+                detail="Old .doc format not supported. Please save as .docx or .pdf.",
+            )
+        else:
+            # Try decoding as text as a last resort
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Unsupported file type. Please upload PDF, DOCX, or TXT.",
+                )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"PDF parse error: {e}")
-        raise HTTPException(status_code=400, detail="Failed to read PDF")
+        logger.error(f"Resume parse error: {e}")
+        raise HTTPException(status_code=400, detail="Failed to read file")
 
     if not text.strip():
-        raise HTTPException(status_code=400, detail="PDF contains no extractable text")
+        raise HTTPException(status_code=400, detail="File contains no extractable text")
 
     text = text[:12000]  # limit context
 

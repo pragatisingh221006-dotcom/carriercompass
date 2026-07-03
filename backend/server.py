@@ -25,7 +25,7 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY")
-LLM_MODEL = "claude-sonnet-4-5-20250929"
+LLM_MODEL = "claude-haiku-4-5-20251001"
 LLM_PROVIDER = "anthropic"
 
 app = FastAPI(title="Career Compass API")
@@ -235,6 +235,11 @@ async def analyze(payload: AnalyzeRequest):
     system = (
         "You are an expert career coach. Compare a candidate against industry expectations "
         "for a target career and produce a structured gap analysis and a 4-6 month roadmap. "
+        "For EACH roadmap step include a clear 'direction' (1-2 sentences telling the learner "
+        "exactly what to do that month and why). For 'resources', return REAL, well-known, "
+        "high-quality learning links (Coursera, Google Skillshop, HubSpot Academy, freeCodeCamp, "
+        "Khan Academy, LinkedIn Learning, official docs, YouTube channels like CS50/Krish Naik/"
+        "Ahrefs/Neil Patel, etc.). Each resource MUST be an object with title and a real https URL. "
         "Return ONLY valid JSON, no markdown, no prose. Schema: "
         '{ "readiness_score": <int 0-100>, '
         '"strengths": [<string>], '
@@ -245,8 +250,11 @@ async def analyze(payload: AnalyzeRequest):
         '"summary": <string, 2-3 sentences>, '
         '"roadmap": { "duration_months": <int>, "steps": [ '
         '  { "id": <string>, "month": <int>, "title": <string>, '
+        '    "direction": <string, 1-2 sentences>, '
         '    "skills": [<string>], "projects": [<string>], '
-        '    "portfolio": [<string>], "resources": [<string>] } ] } }'
+        '    "portfolio": [<string>], '
+        '    "resources": [ { "title": <string>, "url": <string, https URL> } ] '
+        '  } ] } }'
     )
     user = json.dumps(
         {

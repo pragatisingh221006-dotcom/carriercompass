@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, BookOpen, Briefcase, Folder } from "lucide-react";
+import { CheckCircle2, Circle, BookOpen, Briefcase, Folder, ExternalLink, Compass } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
@@ -46,33 +46,36 @@ export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
                 </label>
               </div>
 
+              {step.direction && (
+                <div className="mt-4 p-4 rounded-lg bg-indigo-50/60 border border-indigo-100 flex items-start gap-3">
+                  <Compass className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
+                  <p className="text-sm text-slate-700 leading-relaxed">{step.direction}</p>
+                </div>
+              )}
+
               {step.skills?.length > 0 && (
-                <Section
+                <ChipSection
                   icon={<BookOpen className="w-4 h-4 text-indigo-600" />}
                   label="Skills to learn"
                   items={step.skills}
                 />
               )}
               {step.projects?.length > 0 && (
-                <Section
+                <ChipSection
                   icon={<Folder className="w-4 h-4 text-indigo-600" />}
                   label="Projects"
                   items={step.projects}
                 />
               )}
               {step.portfolio?.length > 0 && (
-                <Section
+                <ChipSection
                   icon={<Briefcase className="w-4 h-4 text-indigo-600" />}
                   label="Portfolio"
                   items={step.portfolio}
                 />
               )}
               {step.resources?.length > 0 && (
-                <Section
-                  icon={<BookOpen className="w-4 h-4 text-indigo-600" />}
-                  label="Resources"
-                  items={step.resources}
-                />
+                <ResourceSection items={step.resources} stepId={step.id || idx} />
               )}
             </div>
           </li>
@@ -82,7 +85,7 @@ export const Roadmap = ({ steps = [], progress = {}, onToggle }) => {
   );
 };
 
-const Section = ({ icon, label, items }) => (
+const ChipSection = ({ icon, label, items }) => (
   <div className="mt-4">
     <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-slate-600">
       {icon}
@@ -97,6 +100,45 @@ const Section = ({ icon, label, items }) => (
           {it}
         </li>
       ))}
+    </ul>
+  </div>
+);
+
+const ResourceSection = ({ items, stepId }) => (
+  <div className="mt-4">
+    <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-slate-600">
+      <BookOpen className="w-4 h-4 text-indigo-600" />
+      Resources
+    </div>
+    <ul className="mt-2 grid sm:grid-cols-2 gap-2" data-testid={`resources-${stepId}`}>
+      {items.map((it, i) => {
+        // Support both string and {title, url} shapes
+        const title = typeof it === "string" ? it : it.title || it.url || "Resource";
+        const url = typeof it === "string"
+          ? (it.startsWith("http") ? it : null)
+          : it.url;
+        if (url) {
+          return (
+            <li key={i}>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`resource-link-${stepId}-${i}`}
+                className="flex items-center justify-between gap-2 text-sm px-3 py-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors group"
+              >
+                <span className="text-slate-700 truncate">{title}</span>
+                <ExternalLink className="w-3.5 h-3.5 text-indigo-500 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+            </li>
+          );
+        }
+        return (
+          <li key={i} className="text-sm px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
+            {title}
+          </li>
+        );
+      })}
     </ul>
   </div>
 );
